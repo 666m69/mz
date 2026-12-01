@@ -53,7 +53,7 @@ async function saveInterest(req,env,b) {
  if(!saved.success)throw Error('Interest insert failed');
  return json({ok:true});
 }
-async function handle(req,env){
+async function handle(req,env,ctx){
  const url=new URL(req.url),path=url.pathname;
  if(url.hostname.endsWith('.mz702.pages.dev')||url.hostname==='mz702.pages.dev'){
   if(['GET','HEAD'].includes(req.method)&&['/idea','/idea/','/idea/demo','/idea/demo/'].includes(path))
@@ -107,6 +107,7 @@ async function handle(req,env){
   const saved=await env.DB.prepare('SELECT reference,payload_hash FROM mz_contact_requests WHERE request_id=?').bind(b.requestId).first();
   if(!saved)throw Error('Storage did not confirm');
   if(saved.payload_hash!==payloadHash)return error('تغير الطلب أثناء الإرسال.',409);
+  if(saved.reference===reference){const job=notifyOwner(env,reference);if(ctx?.waitUntil)ctx.waitUntil(job);else await job;}
   return json({ok:true,reference:saved.reference},saved.reference===reference?201:200);
  }
  if(path.startsWith('/api/'))return error('المسار غير موجود.',404);
@@ -136,4 +137,17 @@ async function handle(req,env){
  if(url.hostname!=='mzcodehub.com')res.headers.set('X-Robots-Tag','noindex, nofollow');
  return res;
 }
-export default {async fetch(req,env){try{return await handle(req,env)}catch{return error('تعذر حفظ الطلب الآن. بياناتك باقية في النموذج؛ أعد المحاولة أو راسلنا بالبريد.',503)}}};
+// Optional owner alert for a newly stored contact request. Off unless both
+// RESEND_API_KEY and MZ_NOTIFY_TO are configured. Sends the reference only:
+// no visitor data. A delivery failure never affects the stored request.
+async function notifyOwner(env,reference){
+ if(!env.RESEND_API_KEY||!env.MZ_NOTIFY_TO)return;
+ try{
+  const response=await fetch('https://api.resend.com/emails',{method:'POST',
+   headers:{'Authorization':'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'mzcode-contact-'+reference},
+   body:JSON.stringify({from:'MZcode Hub <info@mzcodehub.com>',to:[env.MZ_NOTIFY_TO],subject:'طلب تواصل جديد | '+reference,text:'وصل طلب تواصل جديد.\nرقم المتابعة: '+reference+'\nراجعه من قاعدة بيانات الطلبات.'}),
+   signal:AbortSignal.timeout(8000)});
+  if(!response.ok)console.error('owner alert rejected '+response.status);
+ }catch{console.error('owner alert unavailable');}
+}
+export default {async fetch(req,env,ctx){try{return await handle(req,env,ctx)}catch{return error('تعذر حفظ الطلب الآن. بياناتك باقية في النموذج؛ أعد المحاولة أو راسلنا بالبريد.',503)}}};
