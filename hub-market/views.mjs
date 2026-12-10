@@ -25,9 +25,9 @@ export function page(path, main, status=200) {
 export function note(title, text, path) {
   return '<section class="note"><h1>'+escape(title)+'</h1><p>'+escape(text)+'</p><a class="btn" href="'+path+'">العودة</a></section>';
 }
-function listings(rows, empty) {
+function listings(rows, empty, rate=false) {
   if (!rows.length) return '<p>'+empty+'</p>';
-  return '<div class="grid">'+rows.map(r=>'<article class="card"><h3>'+escape(r.listing_title)+'</h3>'+(r.version_label?'<p>الإصدار <bdi>'+escape(r.version_label)+'</bdi></p>':'')+'<p>'+escape(r.listing_summary)+'</p></article>').join('')+'</div>';
+  return '<div class="grid">'+rows.map(r=>'<article class="card"><h3>'+escape(r.listing_title)+'</h3>'+(r.version_label?'<p>الإصدار <bdi>'+escape(r.version_label)+'</bdi></p>':'')+'<p>'+escape(r.listing_summary)+'</p>'+(rate?'<a href="/explore/feedback?item='+encodeURIComponent('project:'+(r.project_id||r.id))+'">التقييم والتعليقات</a>':'')+'</article>').join('')+'</div>';
 }
 const mzTools = [
   ['/tools/quote/','صانع عروض الأسعار','أدخل البنود والكميات وأنشئ عرض سعر عربيًا.'],
@@ -37,11 +37,11 @@ const mzTools = [
   ['/tools/images/','مجهّز صور المنتجات','عدّل مقاس صور منتجاتك وأضف شعارك.']
 ];
 function mzDirectory() {
-  const cards=mzTools.map(([url,name,summary])=>`<article class="card"><h3>${name}</h3><p>${summary}</p><a href="${url}" aria-label="افتح ${name}">افتح الأداة ←</a></article>`);
+  const cards=mzTools.map(([url,name,summary])=>`<article class="card"><h3>${name}</h3><p>${summary}</p><a href="${url}" aria-label="افتح ${name}">افتح الأداة ←</a><p><a href="/explore/feedback?item=${encodeURIComponent('tool:'+url.split('/')[2])}">التقييم والتعليقات</a></p></article>`);
   return '<section class="section"><h2>أدوات MZ المتاحة</h2><div class="grid">'+cards.join('')+'</div></section><section class="section"><h2>الألعاب</h2><a class="btn" href="/games/">استكشف ألعاب MZ</a></section>';
 }
 export function publicView(path, rows, nonce) {
-  if (path === market) return '<section class="subhero"><h1>سوق MZ</h1><p>تعرّف على المشاريع التي راجعها فريق المنصة.</p></section><section class="section"><h2>مشاريع المطورين</h2>'+listings(rows,'لم تُنشر مشاريع في الدليل حتى الآن.')+'<div class="buttons"><a class="btn primary" href="'+developers+'">قدّم مشروعك</a><a class="btn" href="'+demand+'">اطلب أداة</a><a class="btn" href="/explore/">خدمات MZ للمنشآت</a></div></section>'+mzDirectory();
+  if (path === market) return '<section class="subhero"><h1>سوق MZ</h1><p>تعرّف على المشاريع التي راجعها فريق المنصة.</p></section><section class="section"><h2>مشاريع المطورين</h2>'+listings(rows,'لم تُنشر مشاريع في الدليل حتى الآن.',true)+'<div class="buttons"><a class="btn primary" href="'+developers+'">قدّم مشروعك</a><a class="btn" href="'+demand+'">اطلب أداة</a><a class="btn" href="/explore/">خدمات MZ للمنشآت</a></div></section>'+mzDirectory();
   const dev = path === developers;
   return `<section class="subhero"><h1>${dev?'شارك كمطوّر':'وش تحتاج؟'}</h1><p>${dev?'عرّفنا بمنتجك ومرحلة تطويره والأجهزة التي يدعمها.':'صف المشكلة التي تواجهها والنتيجة التي تتوقعها من الأداة.'}</p></section>
   ${dev?'<section class="note"><h2>مساحة المطوّر</h2><p>قدّم مشاريعك وتحديثاتها وتابع كل إصدار من حسابك، أو استخدم نموذج المشاركة الفردية أدناه.</p><a class="btn primary" href="/explore/developers/account">دخول أو إنشاء حساب مطوّر</a></section>':''}
@@ -63,5 +63,5 @@ export function reviewView(rows, pageNo, hasMore) {
   <label>القرار<select name="state">${Object.entries(states).filter(([s])=>s!=='listed'||r.allow_listing).map(([s,t])=>'<option value="'+s+'"'+(s===r.state?' selected':'')+'>'+t+'</option>').join('')}</select></label>
   ${r.allow_listing?`<label>العنوان المنشور<input name="listing_title" maxlength="90" value="${escape(r.listing_title)}"></label><label>الملخص المنشور دون معلومات التواصل<textarea name="listing_summary" maxlength="400">${escape(r.listing_summary)}</textarea></label>`:'<p>المشاركة خاصة باختيار صاحبها.</p>'}
   <button class="btn">حفظ القرار</button></form></article>`).join('');
-  return '<section class="subhero"><h1>مراجعة المشاركات</h1></section>'+ (cards||'<p>لا توجد مشاركات في هذه الصفحة.</p>')+'<nav class="buttons">'+(pageNo>1?'<a class="btn" href="?p='+(pageNo-1)+'">السابق</a>':'')+(hasMore?'<a class="btn" href="?p='+(pageNo+1)+'">التالي</a>':'')+'</nav>';
+  return '<section class="subhero"><h1>مراجعة المشاركات</h1><a href="/market-review/feedback">مراجعة التقييمات والتعليقات</a></section>'+ (cards||'<p>لا توجد مشاركات في هذه الصفحة.</p>')+'<nav class="buttons">'+(pageNo>1?'<a class="btn" href="?p='+(pageNo-1)+'">السابق</a>':'')+(hasMore?'<a class="btn" href="?p='+(pageNo+1)+'">التالي</a>':'')+'</nav>';
 }

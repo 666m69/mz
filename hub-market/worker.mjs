@@ -1,6 +1,7 @@
 import { demand, developers, market, review, states, page, note, publicView, reviewView } from './views.mjs';
 import { account, accountRequest } from './accounts.mjs';
 import { verifyOwner } from './owner.mjs';
+import { feedbackPath, feedbackReview, feedbackRequest } from './feedback.mjs';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const message = (path,status,title,info) => page(path,note(title,info,path),status);
@@ -81,6 +82,7 @@ async function moderate(db,f) {
 export async function handle(request,env,authenticate=verifyOwner) {
   const url=new URL(request.url),path=url.pathname.replace(/\/$/,'');
   if(url.protocol==='https:' && url.hostname==='mzcodehub.com' && path===account) return accountRequest(request,env,{formBody,senderKey,submit});
+  if(url.protocol==='https:'&&((url.hostname==='mzcodehub.com'&&path===feedbackPath)||(url.hostname==='ghazlh.mzcodehub.com'&&path===feedbackReview)))return feedbackRequest(request,env,{formBody,authenticate});
   const isReview=url.hostname==='ghazlh.mzcodehub.com' && path===review;
   if (url.protocol!=='https:' || (!isReview && (url.hostname!=='mzcodehub.com'||![market,demand,developers].includes(path)))) return plain('غير موجود',404);
   if (isReview && !await authenticate(request,env)) return plain('يلزم دخول المالك',403);
@@ -99,7 +101,7 @@ export async function handle(request,env,authenticate=verifyOwner) {
     const {results}=await env.DB.prepare('SELECT * FROM hub_submissions ORDER BY created_at DESC,id LIMIT 21 OFFSET ?').bind(20*(pageNo-1)).all();
     return page(path,reviewView(results.slice(0,20),pageNo,results.length>20));
   }
-  const rows=path===developers?[]:(await env.DB.prepare(`SELECT listing_title,listing_summary,version_label FROM hub_submissions
+  const rows=path===developers?[]:(await env.DB.prepare(`SELECT id,project_id,listing_title,listing_summary,version_label FROM hub_submissions
     WHERE kind=? AND state='listed' AND allow_listing=1 ORDER BY created_at DESC,id LIMIT 60`).bind(path===market?'developer':'demand').all()).results;
   return page(path,publicView(path,rows,crypto.randomUUID()));
 }

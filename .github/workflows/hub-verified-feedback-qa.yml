@@ -1,0 +1,15 @@
+name: Hub verified feedback QA
+on:
+  push:
+    branches: [feat/hub-verified-feedback-20261210]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test hub-market/tests/verified-feedback.test.mjs

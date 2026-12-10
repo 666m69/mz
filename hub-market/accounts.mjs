@@ -1,4 +1,5 @@
 import { developers, escape, note, page, states } from './views.mjs';
+import { emailAction, emailForms, verifiedSession, clearVerifiedCookie } from './email-auth.mjs';
 
 export const account = developers+'/account';
 const cookieName='mz_dev_session';
@@ -15,16 +16,15 @@ function withCookie(response,value,age) {
 }
 function redirect(){return new Response(null,{status:303,headers:{Location:account,'Cache-Control':'no-store'}});}
 async function session(request,env,now) {
+  const verified=await verifiedSession(request,env,now);
+  if(verified)return verified;
   const value=request.headers.get('cookie')?.match(/(?:^|;\s*)mz_dev_session=([a-f0-9]{64})(?:;|$)/)?.[1];
   if(!value) return null;
-  return env.DB.prepare('SELECT id, session_hash FROM hub_developers WHERE session_hash=? AND session_expires>?')
+  return env.DB.prepare('SELECT id, session_hash FROM hub_developers WHERE session_hash=? AND session_expires>? AND email IS NULL')
     .bind(await hash('session',value),now).first();
 }
 function entry() {
-  return `<section class="subhero"><h1>حساب المطوّر</h1><p>احفظ مشاريعك وتابع قرارات المراجعة وأرسل إصدارًا جديدًا من حساب واحد.</p></section>
-  <section class="note"><h2>الدخول</h2><form method="post" class="form-grid"><input type="hidden" name="action" value="login"><label>مفتاح حساب المطوّر<input name="key" type="password" dir="ltr" autocomplete="current-password" required minlength="64" maxlength="64"></label><button class="btn primary">دخول</button></form></section>
-  <section class="note"><h2>حساب جديد</h2><p>سنصدر لك مفتاح دخول خاصًا. احفظه في مدير كلمات المرور. تحتاج المفتاح للعودة إلى الحساب، ولا تتوفر حاليًا استعادة بالبريد. نستخدم ملف ارتباط للجلسة مدّته سبعة أيام، وينهي الدخول من جهاز آخر الجلسة السابقة.</p>
-  <form method="post" class="form-grid"><input type="hidden" name="action" value="signup"><button class="btn">إنشاء حساب مطوّر</button></form></section>`;
+ return emailForms()+'<details class="note"><summary>حساب قديم بمفتاح الدخول</summary><form method="post" class="form-grid"><input type="hidden" name="action" value="login"><label>المفتاح<input name="key" type="password" minlength="64" maxlength="64" required></label><button class="btn">دخول الحساب القديم</button></form><p>الحساب القديم لا يتيح التقييم حتى تفعيل البريد في حساب مفعّل.</p></details>';
 }
 async function dashboard(db,id) {
   const projects=(await db.prepare('SELECT id,title FROM hub_submissions WHERE developer_id=? AND project_id=id ORDER BY created_at DESC,id LIMIT 200').bind(id).all()).results;
@@ -51,29 +51,21 @@ export async function accountRequest(request,env,{formBody,senderKey,submit}) {
   if(f instanceof Response)return f;
   if(f.action==='logout'){
     if(actor)await env.DB.prepare('UPDATE hub_developers SET session_hash=NULL,session_expires=0 WHERE id=? AND session_hash=?').bind(actor.id,actor.session_hash).run();
-    return withCookie(redirect(),'',0);
+    return clearVerifiedCookie(withCookie(redirect(),'',0));
   }
   if(f.action==='release'){
     if(!actor)return feedback(401,'يلزم الدخول','سجّل الدخول ثم أعد إرسال الإصدار.');
     return submit(request,env,developers,{...f,action:'submit'},actor.id);
   }
-  if(f.action!=='login' && f.action!=='signup')return feedback(422,'طلب غير صالح','استخدم نموذج الحساب.');
+  if(['email_signup','email_login','email_verify'].includes(f.action))return actor?redirect():emailAction(request,env,f);
+  if(f.action!=='login')return feedback(422,'طلب غير صالح','استخدم نموذج الحساب.');
   if(actor)return redirect();
   const rawSession=token(), digest=await hash('session',rawSession);
   if(f.action==='login'){
     const invalid=()=>feedback(401,'تعذّر الدخول','تحقق من مفتاح حساب المطوّر.');
     if(!codePattern.test(f.key))return invalid();
-    const r=await env.DB.prepare('UPDATE hub_developers SET session_hash=?,session_expires=? WHERE credential_hash=?')
+    const r=await env.DB.prepare('UPDATE hub_developers SET session_hash=?,session_expires=? WHERE credential_hash=? AND email IS NULL')
       .bind(digest,now+week,await hash('credential',f.key)).run();
     return r.meta.changes?withCookie(redirect(),rawSession,week):invalid();
   }
-  const day=Math.floor(now/86400)*86400;
-  const sender=await senderKey(env.SENDER_KEY,day,'signup|'+(request.headers.get('cf-connecting-ip')||'unknown'));
-  const key=token();
-  const r=await env.DB.prepare(`INSERT INTO hub_developers(id,credential_hash,session_hash,session_expires,created_at,sender_day)
-    SELECT ?,?,?,?,?,? WHERE (SELECT count(*) FROM hub_developers WHERE created_at>=?)<40
-    AND (SELECT count(*) FROM hub_developers WHERE created_at>=? AND sender_day=?)<3`)
-    .bind(crypto.randomUUID(),await hash('credential',key),digest,now+week,now,sender,day,day,sender).run();
-  if(!r.meta.changes)return feedback(429,'بلغ التسجيل حدّه اليومي','حاول في يوم آخر.');
-  return withCookie(render('<section class="note"><h1>تم إنشاء حساب المطوّر</h1><p>احفظ هذا المفتاح الآن في مدير كلمات المرور. يُعرض مرة واحدة. من يملكه يستطيع دخول الحساب.</p><code dir="ltr">'+key+'</code><p><a class="btn primary" href="'+account+'">فتح مشاريعي</a></p></section>',201),rawSession,week);
 }
