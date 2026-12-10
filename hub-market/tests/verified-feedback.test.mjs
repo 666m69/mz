@@ -83,3 +83,45 @@ test('owner can review older ratings and browse decisions by status',async()=>{
  assert.match(rejected,/comment-101-end/);
  for(const q of ['?state=missing','?p=-1','?p=1.5'])assert.equal((await read(q)).status,400);
 });
+
+test('guest comment needs no account, enters review and never changes stars',async()=>{
+ const {db,env}=setup();
+ db.exec(readFileSync(new URL('../guest-comments.sql',import.meta.url),'utf8'));
+ env.HUB_GUEST_COMMENTS='1';
+ const queue=owner+'?kind=guest';
+ const run=(req,authorized=false)=>handle(req,env,async()=>authorized);
+ const publicText=async()=> (await run(new Request(item))).text();
+ const input={action:'guest_comment',name:'',comment:'تعليق تجريبي بسيط',consent:'v1'};
+ assert.match(await publicText(),/علّق بدون حساب/);
+ assert.equal((await run(new Request(item))).headers.get('Referrer-Policy'),'strict-origin');
+ assert.equal((await run(post(item,{...input,comment:''}))).status,422);
+ assert.equal((await run(post(item,{...input,score:'5'}))).status,422);
+ assert.equal((await run(post(item,input))).status,202);
+ assert.doesNotMatch(await publicText(),/تعليق تجريبي بسيط/);
+ const {id,revision}=db.prepare('SELECT id,revision FROM hub_guest_comments').get();
+ assert.equal((await run(new Request(queue))).status,403);
+ assert.match(await (await run(new Request(queue),true)).text(),/تعليق تجريبي بسيط/);
+ const decide=(state,version=revision)=>post(queue,{id,revision:String(version),state});
+ assert.equal((await run(decide('approved'),true)).status,303);
+ assert.equal((await run(decide('rejected'),true)).status,409);
+ let text=await publicText();
+ assert.match(text,/تعليق تجريبي بسيط/);
+ assert.match(text,/>زائر</);
+ assert.match(text,/لا توجد تقييمات معتمدة/);
+ assert.equal((await run(post(item,{action:'report_guest',id}))).status,202);
+ assert.match(await (await run(new Request(queue+'&state=reported'),true)).text(),/تعليق تجريبي بسيط/);
+ assert.equal((await run(decide('rejected',2),true)).status,303);
+ assert.doesNotMatch(await publicText(),/تعليق تجريبي بسيط/);
+ assert.equal(db.prepare('SELECT COUNT(*) AS n FROM hub_feedback').get().n,0);
+});
+
+test('guest comments are switched off by default and have a submission cap',async()=>{
+ const {db,env}=setup();
+ const data={action:'guest_comment',name:'اسم عرض',comment:'رسالة عربية للتجربة',consent:'v1'};
+ assert.equal((await handle(post(item,data),env)).status,503);
+ db.exec(readFileSync(new URL('../guest-comments.sql',import.meta.url),'utf8'));
+ env.HUB_GUEST_COMMENTS='1';
+ for(let i=0;i<4;i++)assert.equal((await handle(post(item,data),env)).status,202);
+ assert.equal((await handle(post(item,data),env)).status,429);
+ assert.equal(db.prepare('SELECT COUNT(*) AS n FROM hub_guest_comments').get().n,4);
+});

@@ -1,3 +1,4 @@
+import {guestEnabled,handleGuest,moderateGuest,publicGuestComments} from './guest-comments.mjs';
 import {market,review,escape,page,note} from './views.mjs';
 import {verifiedSession} from './email-auth.mjs';
 import {feedbackPath, feedbackLink, accountForFeedback, isFeedbackItem, targets, uuid} from './feedback-targets.mjs';
@@ -16,7 +17,7 @@ const reviewPageSize = 25;
 function reviewLocation(state, pageNumber) {
   return feedbackReview + '?' + new URLSearchParams({state, p:String(pageNumber)});
 }
-async function reviewList(db, state, pageNumber) {
+async function reviewList(db, state, pageNumber, allowGuests) {
   const {results} = await db.prepare(
     'SELECT developer_id,target,score,comment,revision,state FROM hub_feedback WHERE state=? ORDER BY updated_at DESC,developer_id,target LIMIT ? OFFSET ?'
   ).bind(state,reviewPageSize+1,(pageNumber-1)*reviewPageSize).all();
@@ -25,7 +26,8 @@ async function reviewList(db, state, pageNumber) {
   const cards = results.slice(0,reviewPageSize).map(r=>'<article class="note"><h2>'+escape(r.target)+' · '+r.score+'/5</h2><p>'+escape(r.comment)+'</p><p>'+reviewStates[r.state]+'</p><form method="post" class="form-grid"><input type="hidden" name="developer_id" value="'+escape(r.developer_id)+'"><input type="hidden" name="target" value="'+escape(r.target)+'"><input type="hidden" name="revision" value="'+r.revision+'"><button name="state" value="approved">اعتماد</button><button name="state" value="rejected">رفض أو إخفاء</button></form></article>').join('');
   const previous = pageNumber>1 ? '<a class="btn" href="'+escape(reviewLocation(state,pageNumber-1))+'">السابق</a>' : '';
   const next = results.length>reviewPageSize ? '<a class="btn" href="'+escape(reviewLocation(state,pageNumber+1))+'">التالي</a>' : '';
-  return page(review,'<section class="subhero"><h1>مراجعة التقييمات</h1><a href="'+review+'">مراجعة المشاريع</a></section>'+
+  return page(review,'<section class="subhero"><h1>مراجعة التقييمات</h1><a href="'+review+'">مراجعة المشاريع</a>'+
+    (allowGuests?'<a href="'+feedbackReview+'?kind=guest">مراجعة تعليقات الزوار</a>':'')+'</section>'+
     '<nav class="buttons" aria-label="حالة التقييم">'+tabs+'</nav>'+ (cards||'<p>لا توجد تقييمات في هذه الصفحة.</p>')+
     '<nav class="buttons" aria-label="صفحات التقييمات">'+previous+next+'</nav>');
 }
@@ -42,6 +44,10 @@ export async function feedbackRequest(request,env,{formBody,authenticate}){
    f=await formBody(request);if(f instanceof Response)return f;
  }
  if(isReview){
+   if(url.searchParams.get('kind')==='guest'){
+     if(!guestEnabled(env))return page(review,note('التعليقات غير مفعلة','افتح قائمة التقييمات.',feedbackReview),404);
+     return moderateGuest(env.DB,url,f);
+   }
    const state=url.searchParams.get('state')??'pending';
    const number=url.searchParams.get('p')??'1';
    if(!Object.hasOwn(reviewStates,state)||!(/^[1-9]\d{0,5}$/).test(number))
@@ -52,10 +58,11 @@ export async function feedbackRequest(request,env,{formBody,authenticate}){
      const r=await env.DB.prepare('UPDATE hub_feedback SET state=?,revision=revision+1 WHERE developer_id=? AND target=? AND revision=?').bind(f.state,f.developer_id,f.target,Number(f.revision)).run();
      return r.meta.changes?new Response(null,{status:303,headers:{Location:reviewLocation(state,pageNumber),'Cache-Control':'no-store'}}):msg(409,'تغير التقييم','أعد تحميل الصفحة.');
    }
-   return reviewList(env.DB,state,pageNumber);
+   return reviewList(env.DB,state,pageNumber,guestEnabled(env));
  }
  const target=url.searchParams.get('item')||'',name=await targetName(env.DB,target);
  if(!name)return msg(404,'العنصر غير موجود','اختر منتجًا من السوق.');
+ if(f&&(f.action==='guest_comment'||f.action==='report_guest'))return handleGuest(request,env,target,f);
  const actor=await verifiedSession(request,env);
  if(f){
    if(!actor)return msg(401,'يلزم حساب مفعّل','سجّل الدخول أولًا.',accountForFeedback(target));
@@ -72,5 +79,6 @@ export async function feedbackRequest(request,env,{formBody,authenticate}){
  const comments=(await env.DB.prepare("SELECT score,comment FROM hub_feedback WHERE target=? AND state='approved' AND comment<>'' ORDER BY updated_at DESC LIMIT 30").bind(target).all()).results;
  const previous=actor?await env.DB.prepare('SELECT score,comment,state FROM hub_feedback WHERE developer_id=? AND target=?').bind(actor.id,target).first():null;
  const form=actor?'<form method="post" class="form-grid"><label>التقييم<select name="score">'+[1,2,3,4,5].map(n=>'<option value="'+n+'"'+(previous?.score===n?' selected':'')+'>'+n+' / 5</option>').join('')+'</select></label><label>التعليق (اختياري)<textarea name="comment" maxlength="600">'+escape(previous?.comment)+'</textarea></label><label class="check"><input type="checkbox" name="consent" value="v1" required> أوافق على نشر تقييمي وتعليقي دون اسمي أو بريدي بعد المراجعة.</label><button class="btn primary">إرسال التقييم</button></form>':'<a class="btn primary" href="'+accountForFeedback(target)+'">دخول أو إنشاء حساب للتقييم</a>';
- return page(market,'<section class="subhero"><h1>'+escape(name)+'</h1><p>'+(agg.total?Number(agg.average).toFixed(1)+' / 5 · '+agg.total+' تقييم':'لا توجد تقييمات معتمدة بعد')+'</p></section><section class="note"><h2>تقييمك</h2>'+form+'</section><section class="section"><h2>التعليقات المعتمدة</h2>'+comments.map(r=>'<article class="card"><p>'+r.score+' / 5</p><p>'+escape(r.comment)+'</p></article>').join('')+'</section>');
+ const guest=guestEnabled(env)?await publicGuestComments(env.DB,target):'';
+ return page(market,'<section class="subhero"><h1>'+escape(name)+'</h1><p>'+(agg.total?Number(agg.average).toFixed(1)+' / 5 · '+agg.total+' تقييم':'لا توجد تقييمات معتمدة بعد')+'</p></section><section class="note"><h2>تقييمك</h2>'+form+'</section><section class="section"><h2>التعليقات المعتمدة</h2>'+comments.map(r=>'<article class="card"><p>'+r.score+' / 5</p><p>'+escape(r.comment)+'</p></article>').join('')+'</section>'+guest);
 }
