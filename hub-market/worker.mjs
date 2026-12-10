@@ -24,7 +24,7 @@ async function formBody(request) {
   }
   const values=new URLSearchParams(body+decoder.decode());
   if(new Set(values.keys()).size!==values.size) return plain('حقول مكررة',400);
-  return Object.fromEntries(Array.from(values,([k,v])=>[k,v.trim()]));
+  return Object.fromEntries(Array.from(values,([k,v])=>[k,k==='password'?v:v.trim()]));
 }
 async function senderKey(secret,day,address) {
   const enc=new TextEncoder();

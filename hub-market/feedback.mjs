@@ -40,6 +40,9 @@ export async function feedbackRequest(request,env,{formBody,authenticate}){
    if(!actor)return msg(401,'يلزم حساب مفعّل','سجّل الدخول أولًا.','/explore/developers/account');
    if(!validFeedback(f.score,f.comment)||f.consent!=='v1')return msg(422,'راجع التقييم','اختر من نجمة إلى خمس نجوم وتعليقًا لا يتجاوز 600 حرف.',feedbackLink(target));
    const now=Math.floor(Date.now()/1000);
+   const period=Math.floor(now/3600);
+   const limit=await env.DB.prepare('INSERT INTO hub_auth_limits(bucket,period,hits) VALUES(?,?,1) ON CONFLICT(bucket,period) DO UPDATE SET hits=hits+1 WHERE hits<20').bind('feedback|'+actor.id,period).run();
+   if(!limit.meta.changes)return msg(429,'تجاوزت حد التقييمات','أعد المحاولة لاحقًا.',feedbackLink(target));
    // One rating per verified account and item; edits return to moderation.
    await env.DB.prepare("INSERT INTO hub_feedback(developer_id,target,score,comment,state,updated_at) VALUES(?,?,?,?,'pending',?) ON CONFLICT(developer_id,target) DO UPDATE SET score=excluded.score,comment=excluded.comment,state='pending',updated_at=excluded.updated_at,revision=hub_feedback.revision+1").bind(actor.id,target,Number(f.score),f.comment,now).run();
    return msg(202,'استلمنا تقييمك','سيظهر بعد المراجعة. يمكنك تعديله من حسابك.',feedbackLink(target));

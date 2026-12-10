@@ -71,10 +71,10 @@ export async function emailAction(request,env,f){
  }
  if(f.action!=='email_signup'||f.consent!=='v1')return reply(422,'طلب غير صالح','وافق على معالجة البريد وأعد المحاولة.');
  const generic=()=>reply(202,'طلب التفعيل','إذا كانت البيانات صالحة سيُرسل رمز التفعيل إلى البريد. تحقق من صندوق الرسائل.');
- if(row&&(row.verified_at||!matches))return generic();
+ if(row&&(row.verified_at||(!matches&&row.activation_expires>now)))return generic();
  const raw=random(), activation=await digest('activation',raw);
  if(row){
-   const change=await env.DB.prepare('UPDATE hub_developers SET activation_hash=?,activation_expires=? WHERE id=? AND verified_at IS NULL AND password_hash=?').bind(activation,now+1800,row.id,ph).run();
+   const change=await env.DB.prepare('UPDATE hub_developers SET activation_hash=?,activation_expires=?  ,password_salt=?,password_hash=? WHERE id=? AND verified_at IS NULL AND (password_hash=? OR activation_expires<=?)').bind(activation,now+1800,salt,ph,row.id,ph,now).run();
    if(!change.meta.changes)return generic();
  }else{
    const id=crypto.randomUUID(),legacy=await digest('credential',random());
