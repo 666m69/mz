@@ -29,8 +29,19 @@ function listings(rows, empty) {
   if (!rows.length) return '<p>'+empty+'</p>';
   return '<div class="grid">'+rows.map(r=>'<article class="card"><h3>'+escape(r.listing_title)+'</h3><p>'+escape(r.listing_summary)+'</p></article>').join('')+'</div>';
 }
+const mzTools = [
+  ['/tools/quote/','صانع عروض الأسعار','أدخل البنود والكميات وأنشئ عرض سعر عربيًا.'],
+  ['/tools/recipe/','حاسبة تكلفة الوصفات','احسب تكلفة الحصة من مقادير الوصفة وأسعار مكوّناتها.'],
+  ['/tools/clients/','متابعة العملاء والمشاريع','تابع ما دُفع والمتبقي لكل مشروع.'],
+  ['/tools/property/','صانع إعلانات العقار','جهّز إعلانًا من صور العقار ومواصفاته.'],
+  ['/tools/images/','مجهّز صور المنتجات','عدّل مقاس صور منتجاتك وأضف شعارك.']
+];
+function mzDirectory() {
+  const cards=mzTools.map(([url,name,summary])=>`<article class="card"><h3>${name}</h3><p>${summary}</p><a href="${url}" aria-label="افتح ${name}">افتح الأداة ←</a></article>`);
+  return '<section class="section"><h2>أدوات MZ المتاحة</h2><div class="grid">'+cards.join('')+'</div></section><section class="section"><h2>الألعاب</h2><a class="btn" href="/games/">استكشف ألعاب MZ</a></section>';
+}
 export function publicView(path, rows, nonce) {
-  if (path === market) return '<section class="subhero"><h1>سوق MZ</h1><p>تعرّف على المشاريع التي راجعها فريق المنصة.</p></section><section class="section"><h2>مشاريع المطورين</h2>'+listings(rows,'لم تُنشر مشاريع في الدليل حتى الآن.')+'<div class="buttons"><a class="btn primary" href="'+developers+'">قدّم مشروعك</a><a class="btn" href="'+demand+'">اطلب أداة</a><a class="btn" href="/explore/">خدمات MZ للمنشآت</a></div></section>';
+  if (path === market) return '<section class="subhero"><h1>سوق MZ</h1><p>تعرّف على المشاريع التي راجعها فريق المنصة.</p></section><section class="section"><h2>مشاريع المطورين</h2>'+listings(rows,'لم تُنشر مشاريع في الدليل حتى الآن.')+'<div class="buttons"><a class="btn primary" href="'+developers+'">قدّم مشروعك</a><a class="btn" href="'+demand+'">اطلب أداة</a><a class="btn" href="/explore/">خدمات MZ للمنشآت</a></div></section>'+mzDirectory();
   const dev = path === developers;
   return `<section class="subhero"><h1>${dev?'شارك كمطوّر':'وش تحتاج؟'}</h1><p>${dev?'عرّفنا بمنتجك ومرحلة تطويره والأجهزة التي يدعمها.':'صف المشكلة التي تواجهها والنتيجة التي تتوقعها من الأداة.'}</p></section>
   <section class="note"><form method="post" action="${path}" class="form-grid">

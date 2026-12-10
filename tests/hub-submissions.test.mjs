@@ -65,3 +65,8 @@ test('review gate checks signed owner identity and configured application',async
     for(const override of [{email:'other@example.invalid'},{aud:['other']},{exp:1},{iss:'other'}]) assert.equal(await authenticate({...claims,...override}),false);
   } finally {globalThis.fetch=saved;}
 });
+test('market links to the five reopened first-party tools and games',async()=>{
+  const html=await (await get(market,env())).text();
+  for(const slug of ['quote','recipe','property','images','clients'])assert.ok(html.includes('href="/tools/'+slug+'/"'));
+  assert.ok(html.includes('href="/games/"'));
+});
