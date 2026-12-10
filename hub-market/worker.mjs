@@ -1,6 +1,7 @@
 import { demand, developers, market, review, states, page, note, publicView, reviewView } from './views.mjs';
 import { account, accountRequest } from './accounts.mjs';
 import { verifyOwner } from './owner.mjs';
+import { controlPath, controlRequest } from './control.mjs';
 import { feedbackPath, feedbackReview, feedbackRequest } from './feedback.mjs';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -83,6 +84,7 @@ export async function handle(request,env,authenticate=verifyOwner) {
   const url=new URL(request.url),path=url.pathname.replace(/\/$/,'');
   if(url.protocol==='https:' && url.hostname==='mzcodehub.com' && path===account) return accountRequest(request,env,{formBody,senderKey,submit});
   if(url.protocol==='https:'&&((url.hostname==='mzcodehub.com'&&path===feedbackPath)||(url.hostname==='ghazlh.mzcodehub.com'&&path===feedbackReview)))return feedbackRequest(request,env,{formBody,authenticate});
+  if(url.protocol==='https:'&&url.hostname==='ghazlh.mzcodehub.com'&&path===controlPath)return controlRequest(request,env,authenticate);
   const isReview=url.hostname==='ghazlh.mzcodehub.com' && path===review;
   if (url.protocol!=='https:' || (!isReview && (url.hostname!=='mzcodehub.com'||![market,demand,developers].includes(path)))) return plain('غير موجود',404);
   if (isReview && !await authenticate(request,env)) return plain('يلزم دخول المالك',403);
