@@ -1,4 +1,5 @@
 import {developers,page,note} from './views.mjs';
+import {mailerConfigured,sendActivation} from './mail-transport.mjs';
 const account=developers+'/account';
 const enc=new TextEncoder(), week=604800;
 const hex=b=>Array.from(new Uint8Array(b),n=>n.toString(16).padStart(2,'0')).join('');
@@ -6,7 +7,7 @@ const random=()=>hex(crypto.getRandomValues(new Uint8Array(32)));
 const tokenPattern=/^[a-f0-9]{64}$/;
 const digest=async(purpose,value)=>hex(await crypto.subtle.digest('SHA-256',enc.encode(purpose+'|'+value)));
 const nowSec=()=>Math.floor(Date.now()/1000);
-const config=env=>typeof env.AUTH_PEPPER==='string'&&env.AUTH_PEPPER.length>=32&&typeof env.AUTH_MAILER?.fetch==='function';
+const config=env=>typeof env.AUTH_PEPPER==='string'&&env.AUTH_PEPPER.length>=32&&mailerConfigured(env);
 const emailPattern=/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 export function normalizeEmail(value){const e=String(value??'').trim().toLowerCase();return e.length<=180&&emailPattern.test(e)?e:null;}
 export function validPassword(p){return typeof p==='string'&&p.length>=15&&p.length<=128&&p===p.trim();}
@@ -81,10 +82,10 @@ export async function emailAction(request,env,f){
    const change=await env.DB.prepare('INSERT INTO hub_developers(id,credential_hash,session_hash,session_expires,created_at,sender_day,email,password_salt,password_hash,activation_hash,activation_expires) VALUES(?,?,NULL,0,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING').bind(id,legacy,now,await hmac(env.AUTH_PEPPER,'signup|'+Math.floor(now/86400)),email,salt,ph,activation,now+1800).run();
    if(!change.meta.changes)return generic();
  }
- // Internal service binding only. Never log or return the code. Provider must send before returning 2xx.
- try{
-   const result=await env.AUTH_MAILER.fetch('https://auth-mailer.internal/activation',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({to:email,code:raw,expiresIn:1800})});
-   if(!result.ok)return reply(503,'تعذّر إرسال التفعيل','أعد طلب التفعيل لاحقًا.');
- }catch{return reply(503,'تعذّر إرسال التفعيل','أعد طلب التفعيل لاحقًا.');}
+ // Atomic daily budget shared across recipients, including failed sends.
+ const day=Math.floor(now/86400);
+ const budget=await env.DB.prepare('INSERT INTO hub_auth_limits(bucket,period,hits) VALUES(?,?,1) ON CONFLICT(bucket,period) DO UPDATE SET hits=hits+1 WHERE hits<80').bind('activation-mail-day',day).run();
+ if(!budget.meta.changes)return reply(429,'بلغ الإرسال حدّه اليومي','أعد طلب التفعيل غدًا.');
+ if(!await sendActivation(env,email,raw))return reply(503,'تعذّر إرسال التفعيل','أعد طلب التفعيل لاحقًا.');
  return generic();
 }
