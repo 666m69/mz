@@ -70,3 +70,26 @@ test('market links to the five reopened first-party tools and games',async()=>{
   for(const slug of ['quote','recipe','property','images','clients'])assert.ok(html.includes('href="/tools/'+slug+'/"'));
   assert.ok(html.includes('href="/games/"'));
 });
+test('developer workspace signup, sign in, scoped releases, review, replacement and logout',async()=>{
+ const e=env(),portal=dev+'/account';
+ const send=(f,cookie='')=>handle(new Request(portal,{method:'POST',headers:{origin:host,cookie},body:new URLSearchParams(f)}),e);
+ const signup=await send({action:'signup'});assert.equal(signup.status,201);
+ const key=(await signup.text()).match(/<code dir="ltr">([a-f0-9]{64})<\/code>/)[1];
+ const cookie=signup.headers.get('set-cookie').split(';')[0];assert.match(signup.headers.get('set-cookie'),/HttpOnly; Secure; SameSite=Strict/);
+ const s={...sample(),action:'release',version:'1.0.0',project:''};
+ assert.equal((await send(s,cookie)).status,303);
+ assert.equal((await send(s,cookie)).status,303);
+ assert.equal((await post(review,decision(s.id),e,true)).status,303);
+ const second={...s,id:crypto.randomUUID(),version:'1.1.0',project:s.id};
+ assert.equal((await send(second,cookie)).status,303);
+ assert.equal((await send({...second,id:crypto.randomUUID()},cookie)).status,409);
+ assert.equal((await post(review,decision(second.id,{listing_title:'إصدار محدّث'}),e,true)).status,303);
+ const html=await (await get(market,e)).text();assert.match(html,/إصدار محدّث/);assert.doesNotMatch(html,/تنسيق الحجوزات/);
+ const other=await send({action:'signup'});const otherCookie=other.headers.get('set-cookie').split(';')[0];
+ assert.equal((await send({...second,id:crypto.randomUUID(),version:'2.0'},otherCookie)).status,404);
+ assert.equal((await send({action:'logout'},cookie)).status,303);assert.equal((await send(second,cookie)).status,401);
+ assert.equal((await send({action:'login',key:'0'.repeat(64)})).status,401);
+ const login=await send({action:'login',key});assert.equal(login.status,303);
+ const dashboard=await handle(new Request(portal,{headers:{cookie:login.headers.get('set-cookie').split(';')[0]}}),e);
+ const content=await dashboard.text();assert.match(content,/1\.1\.0/);assert.doesNotMatch(content,new RegExp(key));
+});
