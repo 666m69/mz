@@ -3,7 +3,7 @@ import {mobileNav} from './home-studio.mjs';
 
 export const navigation = `<nav aria-label="التنقل الرئيسي"><a href="/projects/">المشاريع</a><a href="/tools/">الأدوات</a><a href="/#pricing">الأسعار</a><a href="/community/" class="nav-community">مختبر MZ</a><a href="/#contact" class="nav-contact">تواصل</a></nav>`;
 const brand = '<a class="brand" href="/" aria-label="MZcode الرئيسية"><img src="/assets/images/mz-mark.svg" alt="" width="38" height="38"><span dir="ltr">MZ<span>code</span></span></a>';
-export const organization = '<script type="application/ld+json">'+JSON.stringify({'@context':'https://schema.org','@type':'Organization',name:'MZcode',url:'https://mzcodehub.com/',logo:'https://mzcodehub.com/assets/images/mz-mark.svg',email:'info@mzcodehub.com',founder:{'@type':'Person',name:'مروان الزهراني'}})+'</script>';
+export const organization = '<script type="application/ld+json">'+JSON.stringify({'@context':'https://schema.org','@type':'Organization',name:'MZcode',url:'https://mzcodehub.com/',logo:'https://mzcodehub.com/assets/images/mz-mark.svg',email:'info@mzcodehub.com'})+'</script>';
 const steps = [
   ['جرّب الفكرة','اكتب ماذا تريد أن يفعل زائرك. يجهّز المختبر تصورًا أوليًا مجانيًا يمكنك تجربته وتنزيله.'],
   ['نتفق على النطاق','يصلك عرض مكتوب يحدد الوظائف، والسعر، وموعد التسليم. تختار ما تحتاجه قبل البدء.'],
@@ -16,8 +16,8 @@ const plans = [
   ['منصة كاملة','حسابات وصلاحيات ولوحة إدارة والتكاملات التي يحتاجها عملك.','عرض مخصص','اطلب عرضًا لمنصتك','/#contact']
 ];
 export const pricing = `<section id="pricing" class="offer-section"><span class="eyebrow">خدمات الاستوديو</span><h2>كيف نعمل وبكم؟</h2><ol class="work-steps">${steps.map(([title,copy],i)=>`<li><small>٠${'١٢٣٤'[i]}</small><strong>${title}</strong><p>${copy}</p></li>`).join('')}</ol><h3>ماذا تستلم؟</h3><div class="plans">${plans.map(([title,copy,price,cta,url])=>`<article><h4>${title}</h4><p>${copy}</p><small>${price}</small><a href="${url}">${cta} ←</a></article>`).join('')}</div><p>أول تصور في المختبر مجاني. نحدد سعر التنفيذ ومدته قبل الاتفاق.</p></section>`;
-const bio = 'أنا مروان الزهراني، مطوّر من المدينة المنورة. أبني أدوات ومنتجات رقمية عربية لأصحاب المشاريع. أحب أن أبدأ بسؤال بسيط: ماذا يحتاج زائرك أن ينجز؟ ثم أبني تجربة تستطيع اختبارها قبل أن تقرّر الاستثمار في التنفيذ.';
-export const founder = `<section id="about" class="founder offer-section"><img src="/assets/images/mz-mark.svg" width="72" height="72" alt="شعار MZcode"><div><span class="eyebrow">صاحب الاستوديو</span><h2>من وراء MZcode؟</h2><p>${bio}</p><a href="/about/">تعرّف على مروان ←</a></div></section>`;
+const bio = 'MZcode منصة تقنية عربية تطوّر أدوات ومنتجات رقمية للأفراد وأصحاب المشاريع. نبدأ بفهم احتياجات المستخدم ثم نبني تجربة قابلة للاختبار قبل الاستثمار في التنفيذ.';
+export const founder = `<section id="about" class="founder offer-section"><img src="/assets/images/mz-mark.svg" width="72" height="72" alt="شعار MZcode"><div><span class="eyebrow">عن المنصة</span><h2>من نحن؟</h2><p>${bio}</p><a href="/about/">تعرّف على MZcode ←</a></div></section>`;
 export const coreSpot = `<section id="coreresto" class="core-spot offer-section"><div><span class="eyebrow">للمطاعم والكافيهات · قيد التطوير</span><h2 dir="ltr">CoreResto</h2><p>من الكاشير إلى مبيعات نهاية اليوم. نطوّر نظامًا واحدًا لمتابعة البيع والمخزون والورديات.</p></div><a class="primary" href="/coreresto/">احجز مكانك في النسخة التجريبية ←</a></section>`;
 const consent=(copy)=>`<div hidden aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></div><label class="check"><input required type="checkbox" name="consent"><span>${copy} وفق <a href="/privacy">سياسة الخصوصية</a>.</span></label>`;
 const result='<p class="feedback" role="status" aria-live="polite" tabindex="-1"></p>';
@@ -31,8 +31,8 @@ function page(path,title,desc,content,script='') {
 }
 export const signupScript='<script defer src="/assets/js/signup.js"></script>';
 export function buildOfferPages(){
- page('about','من وراء MZcode؟','مروان الزهراني، مطوّر من المدينة المنورة. تعرّف على الاستوديو وطريقة تنفيذ المشاريع.',
- `<section class="editorial"><img src="/assets/images/mz-mark.svg" width="84" height="84" alt="شعار MZcode"><span class="eyebrow">عن الاستوديو</span><h1>من وراء MZcode؟</h1><p>${bio}</p><p>هذا المعرض يضم أدوات أستخدمها لحل مهام يومية، ومنتجات تجريبية أوضّح حالتها قبل أن تفتحها. إذا عندك فكرة، ابدأ من المختبر ثم أرسل لي التصور الذي يناسبك.</p><div class="about-links"><a class="primary" href="/idea">ابدأ بفكرتك ←</a><a href="mailto:info@mzcodehub.com">راسلني بالبريد</a><a href="https://github.com/666m69" rel="me noopener">حسابي على GitHub</a></div></section>`);
+ page('about','من نحن؟','تعرّف على منصة MZcode العربية وطريقة تنفيذ المشاريع.',
+ `<section class="editorial"><img src="/assets/images/mz-mark.svg" width="84" height="84" alt="شعار MZcode"><span class="eyebrow">عن الاستوديو</span><h1>من نحن؟</h1><p>${bio}</p><p>تضم المنصة أدوات لحل المهام اليومية ومنتجات تجريبية نوضح حالتها قبل الاستخدام. إذا كانت لديك فكرة، ابدأ من المختبر ثم أرسل التصور المناسب.</p><div class="about-links"><a class="primary" href="/idea">ابدأ بفكرتك ←</a><a href="mailto:info@mzcodehub.com">تواصل معنا بالبريد</a></div></section>`);
  page('coreresto','CoreResto | نظام نقاط بيع وإدارة لمطعمك أو كافيهك','تعرّف على نظام CoreResto للمطاعم والكافيهات وسجّل اهتمامك بالنسخة التجريبية.',
  `<div class="core-layout"><section class="core-story"><span class="eyebrow">قائمة الانتظار مفتوحة · المنتج قيد التطوير</span><h1><bdi>CoreResto</bdi><br>نظام نقاط بيع وإدارة لمطعمك أو كافيهك</h1><p>نعمل على جمع الكاشير والمخزون والمبيعات في مكان واحد للمطاعم والكافيهات الصغيرة.</p><a href="#register">انتقل إلى الحجز ↓</a><h2>ما نعمل عليه للتجربة</h2><ul class="feature-list"><li>كاشير بسيط للجوال والتابلت.</li><li>متابعة المخزون والمبيعات اليومية.</li><li>إدارة الموظفين والورديات.</li><li>الفوترة الإلكترونية والتكامل مع ZATCA ضمن خطة التطوير. سنعلن إتاحتها بعد اكتمال الاختبارات.</li></ul></section>${coreForm}</div>`,signupScript);
 }
