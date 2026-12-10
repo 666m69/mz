@@ -17,8 +17,8 @@ export function page(path, main, status=200) {
   const privatePage = path === review;
   let html = pages[privatePage ? demand : path].replace('</style>',css+'</style>')
     .replace(/(<main[^>]*>)[\s\S]*?(<\/main>)/, (_,open,close)=>open+main+close);
-  if (privatePage) html = html.replace(/<title>.*?<\/title>/,'<title>مراجعة المشاركات | غزلة</title>')
-    .replace(/<link rel="canonical"[^>]+>/,'').replace(/<header[\s\S]*?<\/header>/,'<header class="wrap top"><a class="brand" href="/">مكتب غزلة</a></header>')
+  if (privatePage) html = html.replace(/<title>.*?<\/title>/,'<title>مراجعة المشاركات | MZcode</title>')
+    .replace(/<link rel="canonical"[^>]+>/,'').replace(/<header[\s\S]*?<\/header>/,'<header class="wrap top"><a class="brand" href="/market-review/control">إدارة MZcode</a></header>')
     .replace(/<footer[\s\S]*?<\/footer>/,'');
   return new Response(html,{status,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; img-src data: 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",...(privatePage?{'X-Robots-Tag':'noindex, nofollow'}:{})}});
 }

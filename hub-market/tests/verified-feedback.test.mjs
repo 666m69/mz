@@ -11,7 +11,7 @@ function setup(){
  const env={DB:{prepare(sql){const stmt=db.prepare(sql);return{bind(...values){return{first:()=>stmt.get(...values),all:()=>({results:stmt.all(...values)}),run:()=>({meta:stmt.run(...values)})}}}}},AUTH_PEPPER:'synthetic-test-secret-only-32-characters',AUTH_MAILER:{async fetch(url,init){sent.push(JSON.parse(init.body));return new Response(null,{status:204})}},SENDER_KEY:'synthetic-sender'};
  return {db,env,sent};
 }
-const host='https://mzcodehub.com', account=host+'/explore/developers/account', item=host+'/explore/feedback?item=tool%3Aquote', owner='https://ghazlh.mzcodehub.com/market-review/feedback';
+const host='https://mzcodehub.com', account=host+'/explore/developers/account', item=host+'/explore/feedback?item=tool%3Aquote', owner='https://admin.mzcodehub.com/market-review/feedback';
 const post=(url,fields,cookie='',origin=new URL(url).origin)=>new Request(url,{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded',origin,cookie,'cf-connecting-ip':'192.0.2.1'},body:new URLSearchParams(fields)});
 const credentials={email:'demo@example.test',password:'a long example password'};
 test('validation',()=>{assert.equal(normalizeEmail(' DEMO@EXAMPLE.TEST '),'demo@example.test');assert.equal(normalizeEmail('bad'),null);assert.equal(validPassword('short'),false);assert.equal(validPassword(credentials.password),true);});

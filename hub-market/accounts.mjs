@@ -48,7 +48,7 @@ export async function accountRequest(request,env,{formBody,senderKey,submit}) {
   if(request.method==='GET'){
     if(!actor)return render(entry());
     const row=await env.DB.prepare('SELECT email FROM hub_developers WHERE id=?').bind(actor.id).first();
-    return render((await dashboard(env.DB,actor.id))+(row?.email===null?linkForms():''));
+    return render((await dashboard(env.DB,actor.id))+(row?.email===null?linkForms():'<section class="note"><h2>صندوق المراسلات</h2><a class="btn" href="/explore/inbox">فتح البريد الداخلي</a></section>'));
   }
   if(request.method!=='POST')return feedback(405,'طريقة غير مدعومة','استخدم صفحة الحساب.');
   if(request.headers.get('origin')!==new URL(request.url).origin)return feedback(403,'مصدر غير مقبول','افتح صفحة الحساب.');

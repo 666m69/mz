@@ -15,7 +15,7 @@ async function targetName(db,target){
 }
 const msg=(status,title,desc,path=market)=>page(market,note(title,desc,path),status);
 export async function feedbackRequest(request,env,{formBody,authenticate}){
- const url=new URL(request.url),isReview=url.hostname==='ghazlh.mzcodehub.com';
+ const url=new URL(request.url),isReview=url.hostname==='admin.mzcodehub.com';
  if(isReview&&!await authenticate(request,env))return new Response('يلزم دخول المالك',{status:403,headers:{'Cache-Control':'no-store'}});
  if(!['GET','HEAD','POST'].includes(request.method))return msg(405,'طريقة غير مدعومة','استخدم نموذج التقييم.');
  if(request.method==='HEAD')return new Response(null,{headers:page(isReview?review:market,'').headers});
