@@ -1,0 +1,67 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { handle } from '../hub-market/worker.mjs';
+import { database } from '../hub-market/tests/db.mjs';
+
+const host='https://mzcodehub.com', office='https://ghazlh.mzcodehub.com';
+const demand=host+'/explore/demand',dev=host+'/explore/developers',market=host+'/explore/market',review=office+'/market-review';
+const env=()=>({DB:database(),SENDER_KEY:'synthetic-test-key'});
+const sample=()=>({action:'submit',consent:'v1',id:crypto.randomUUID(),title:'نظام مواعيد',details:'نحتاج لتنظيم مواعيد مراجعة المنتجات الداخلية.',contact:'test@example.invalid',allow:'yes'});
+const get=(url,e)=>handle(new Request(url),e);
+const post=(url,body,e,owner=false)=>handle(new Request(url,{method:'POST',headers:{origin:new URL(url).origin},body:new URLSearchParams(body)}),e,async()=>owner);
+const decision=(id,extra={})=>({id,revision:'0',state:'listed',listing_title:'تنسيق الحجوزات',listing_summary:'أداة تجريبية لتنظيم مواعيد المكتب.',...extra});
+
+test('submission, retry, tracking, consented review, withdrawal and stale edit',async()=>{
+  const e=env(),s=sample();
+  const receipt=await post(dev,s,e);assert.equal(receipt.status,201);assert.match(await receipt.text(),new RegExp(s.id));
+  assert.equal((await post(dev,s,e)).status,200);
+  assert.equal((await get(market,e)).status,200);assert.doesNotMatch(await (await get(market,e)).text(),/test@example|نظام مواعيد/);
+  assert.match(await (await post(dev,{action:'track',id:s.id},e)).text(),/قيد المراجعة/);
+  assert.equal((await post(demand,{action:'track',id:s.id},e)).status,404);
+  assert.equal((await post(review,decision(s.id),e,true)).status,303);
+  const publicHtml=await (await get(market,e)).text();assert.match(publicHtml,/تنسيق الحجوزات/);assert.doesNotMatch(publicHtml,/test@example|نظام مواعيد/);
+  assert.equal((await post(review,decision(s.id),e,true)).status,409);
+  assert.equal((await post(review,decision(s.id,{state:'accepted',revision:'1'}),e,true)).status,303);
+  assert.doesNotMatch(await (await get(market,e)).text(),/تنسيق الحجوزات/);
+});
+test('private input never published without consent and draft text is escaped',async()=>{
+  const e=env(),s=sample();s.title='<b>تجربة</b>';delete s.allow;s.contact='';
+  assert.equal((await post(demand,s,e)).status,201);
+  const response=await handle(new Request(review),e,async()=>true);assert.match(await response.text(),/&lt;b&gt;تجربة/);
+  assert.equal((await post(review,decision(s.id),e,true)).status,409);
+  assert.doesNotMatch(await (await get(demand,e)).text(),/تنسيق الحجوزات/);
+});
+test('same-origin, owner isolation, required fields and payload cap',async()=>{
+  const e=env(),s=sample();
+  assert.equal((await get(review,e)).status,403);assert.equal((await get(host+'/market-review',e)).status,404);
+  assert.equal((await post(review,decision(s.id),e)).status,403);
+  assert.equal((await handle(new Request(dev,{method:'POST',body:new URLSearchParams(s)}),e)).status,403);
+  for(const overrides of [{consent:''},{contact:''},{contact:'bad'},{title:'x'},{details:'x'},{id:'<a>'}]) assert.ok((await post(dev,{...s,...overrides},e)).status>=400);
+  assert.equal((await post(dev,{...s,details:'a'.repeat(25000)},e)).status,413);
+});
+test('daily limit is atomic and an identical retry succeeds after reaching it',async()=>{
+  const e=env(); const submissions=Array.from({length:6},sample);
+  for (const s of submissions.slice(0,5)) assert.equal((await post(demand,s,e)).status,201);
+  assert.equal((await post(demand,submissions[5],e)).status,429);
+  assert.equal((await post(demand,submissions[0],e)).status,200);
+});
+test('review gate checks signed owner identity and configured application',async()=>{
+  const {verifyOwner}=await import('../hub-market/owner.mjs');
+  const keys=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
+  const jwk=await crypto.subtle.exportKey('jwk',keys.publicKey);jwk.kid='test';
+  const e={ACCESS_ISSUER:'https://qa.cloudflareaccess.com',ACCESS_AUD:'market-test',OWNER_EMAIL:'owner@example.invalid'};
+  const exp=Math.floor(Date.now()/1000)+300;
+  const claims={iss:e.ACCESS_ISSUER,aud:[e.ACCESS_AUD],email:e.OWNER_EMAIL,exp,iat:exp-300};
+  const saved=globalThis.fetch;
+  globalThis.fetch=async()=>Response.json({keys:[jwk]});
+  async function authenticate(payload) {
+    const encode=v=>Buffer.from(JSON.stringify(v)).toString('base64url');
+    const unsigned=encode({alg:'RS256',kid:'test'})+'.'+encode(payload);
+    const sig=await crypto.subtle.sign('RSASSA-PKCS1-v1_5',keys.privateKey,new TextEncoder().encode(unsigned));
+    return verifyOwner(new Request(review,{headers:{'cf-access-jwt-assertion':unsigned+'.'+Buffer.from(sig).toString('base64url')}}),e);
+  }
+  try {
+    assert.equal(await authenticate(claims),true);
+    for(const override of [{email:'other@example.invalid'},{aud:['other']},{exp:1},{iss:'other'}]) assert.equal(await authenticate({...claims,...override}),false);
+  } finally {globalThis.fetch=saved;}
+});
