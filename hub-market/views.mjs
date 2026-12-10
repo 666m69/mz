@@ -20,7 +20,7 @@ export function page(path, main, status=200) {
   if (privatePage) html = html.replace(/<title>.*?<\/title>/,'<title>مراجعة المشاركات | MZcode</title>')
     .replace(/<link rel="canonical"[^>]+>/,'').replace(/<header[\s\S]*?<\/header>/,'<header class="wrap top"><a class="brand" href="/market-review/control">إدارة MZcode</a></header>')
     .replace(/<footer[\s\S]*?<\/footer>/,'');
-  return new Response(html,{status,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; img-src data: 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",...(privatePage?{'X-Robots-Tag':'noindex, nofollow'}:{})}});
+  return new Response(html,{status,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store','Referrer-Policy':'strict-origin','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; img-src data: 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",...(privatePage?{'X-Robots-Tag':'noindex, nofollow'}:{})}});
 }
 export function note(title, text, path) {
   return '<section class="note"><h1>'+escape(title)+'</h1><p>'+escape(text)+'</p><a class="btn" href="'+path+'">العودة</a></section>';
