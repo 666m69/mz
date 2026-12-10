@@ -2,6 +2,11 @@ name: Hub verified feedback QA
 on:
   push:
     branches: [feat/hub-verified-feedback-20261210]
+  pull_request:
+    paths:
+      - 'hub-market/**'
+      - 'tests/hub-submissions.test.mjs'
+      - '.github/workflows/hub-verified-feedback-qa.yml'
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -12,4 +17,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test hub-market/tests/*.test.mjs
+      - run: node --test hub-market/tests/*.test.mjs tests/hub-submissions.test.mjs

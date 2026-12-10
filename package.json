@@ -7,6 +7,6 @@
   },
   "scripts": {
     "build": "node catalog.mjs && node build.mjs && node pilot/build-lab.mjs && node --test tests/*.test.mjs pilot/tests/*.test.mjs",
-    "test": "npm run build && node --test tests/*.test.mjs pilot/tests/*.test.mjs"
+    "test": "npm run build && node --test hub-market/tests/*.test.mjs"
   }
 }

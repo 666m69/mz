@@ -1,3 +1,4 @@
+import {feedbackLink,isFeedbackItem} from './feedback-targets.mjs';
 import { developers, escape, note, page, states } from './views.mjs';
 import { emailAction, emailForms, verifiedSession, clearVerifiedCookie } from './email-auth.mjs';
 import { recoveryAction, resetForms, linkForms } from './account-recovery.mjs';
@@ -47,7 +48,9 @@ export async function accountRequest(request,env,{formBody,senderKey,submit}) {
   const actor=await session(request,env,now);
   if(request.method==='GET'){
     if(!actor)return render(entry());
-    const row=await env.DB.prepare('SELECT email FROM hub_developers WHERE id=?').bind(actor.id).first();
+    const item=new URL(request.url).searchParams.get('item');
+    const row=await env.DB.prepare('SELECT email,verified_at FROM hub_developers WHERE id=?').bind(actor.id).first();
+    if(isFeedbackItem(item) && row?.verified_at!=null)return new Response(null,{status:303,headers:{Location:feedbackLink(item),'Cache-Control':'no-store'}});
     return render((await dashboard(env.DB,actor.id))+(row?.email===null?linkForms():'<section class="note"><h2>صندوق المراسلات</h2><a class="btn" href="/explore/inbox">فتح البريد الداخلي</a></section>'));
   }
   if(request.method!=='POST')return feedback(405,'طريقة غير مدعومة','استخدم صفحة الحساب.');
