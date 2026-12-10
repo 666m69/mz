@@ -1,5 +1,6 @@
 import { developers, escape, note, page, states } from './views.mjs';
 import { emailAction, emailForms, verifiedSession, clearVerifiedCookie } from './email-auth.mjs';
+import { recoveryAction, resetForms, linkForms } from './account-recovery.mjs';
 
 export const account = developers+'/account';
 const cookieName='mz_dev_session';
@@ -24,7 +25,7 @@ async function session(request,env,now) {
     .bind(await hash('session',value),now).first();
 }
 function entry() {
- return emailForms()+'<details class="note"><summary>حساب قديم بمفتاح الدخول</summary><form method="post" class="form-grid"><input type="hidden" name="action" value="login"><label>المفتاح<input name="key" type="password" minlength="64" maxlength="64" required></label><button class="btn">دخول الحساب القديم</button></form><p>الحساب القديم لا يتيح التقييم حتى تفعيل البريد في حساب مفعّل.</p></details>';
+ return emailForms()+resetForms()+'<details class="note"><summary>حساب قديم بمفتاح الدخول</summary><form method="post" class="form-grid"><input type="hidden" name="action" value="login"><label>المفتاح<input name="key" type="password" minlength="64" maxlength="64" required></label><button class="btn">دخول الحساب القديم</button></form><p>اربط بريدك من لوحة الحساب القديم لتفعيل التقييم دون فقد المشاريع.</p></details>';
 }
 async function dashboard(db,id) {
   const projects=(await db.prepare('SELECT id,title FROM hub_submissions WHERE developer_id=? AND project_id=id ORDER BY created_at DESC,id LIMIT 200').bind(id).all()).results;
@@ -44,7 +45,11 @@ export async function accountRequest(request,env,{formBody,senderKey,submit}) {
   const now=Math.floor(Date.now()/1000);
   if(request.method==='HEAD')return new Response(null,{headers:render('').headers});
   const actor=await session(request,env,now);
-  if(request.method==='GET')return render(actor?await dashboard(env.DB,actor.id):entry());
+  if(request.method==='GET'){
+    if(!actor)return render(entry());
+    const row=await env.DB.prepare('SELECT email FROM hub_developers WHERE id=?').bind(actor.id).first();
+    return render((await dashboard(env.DB,actor.id))+(row?.email===null?linkForms():''));
+  }
   if(request.method!=='POST')return feedback(405,'طريقة غير مدعومة','استخدم صفحة الحساب.');
   if(request.headers.get('origin')!==new URL(request.url).origin)return feedback(403,'مصدر غير مقبول','افتح صفحة الحساب.');
   const f=await formBody(request);
@@ -53,6 +58,7 @@ export async function accountRequest(request,env,{formBody,senderKey,submit}) {
     if(actor)await env.DB.prepare('UPDATE hub_developers SET session_hash=NULL,session_expires=0 WHERE id=? AND session_hash=?').bind(actor.id,actor.session_hash).run();
     return clearVerifiedCookie(withCookie(redirect(),'',0));
   }
+  if(['reset_request','reset_confirm','link_request','link_confirm'].includes(f.action))return recoveryAction(request,env,f,actor);
   if(f.action==='release'){
     if(!actor)return feedback(401,'يلزم الدخول','سجّل الدخول ثم أعد إرسال الإصدار.');
     return submit(request,env,developers,{...f,action:'submit'},actor.id);

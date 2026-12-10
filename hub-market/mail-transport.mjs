@@ -8,7 +8,7 @@ export async function sendActivation(env,email,code,transport=fetch){
    const r=await env.AUTH_MAILER.fetch('https://auth-mailer.internal/activation',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({to:email,code,expiresIn:1800})});
    return r.ok;
   }
-  const result=await transport('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({from:env.AUTH_FROM,to:[email],subject:'رمز تفعيل حساب MZcode',text:'رمز التفعيل الخاص بك:\n'+code+'\n\nصالح لمدة 30 دقيقة. لا تشارك الرمز. إذا لم تطلب إنشاء الحساب فتجاهل هذه الرسالة.'}),redirect:'error',signal:AbortSignal.timeout(8000)});
+  const result=await transport('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({from:env.AUTH_FROM,to:[email],subject:'رمز تحقق حساب MZcode',text:'رمز التحقق الخاص بك:\n'+code+'\n\nصالح لمدة 30 دقيقة. لا تشارك الرمز. إذا لم تطلب هذا الرمز فتجاهل هذه الرسالة.'}),redirect:'error',signal:AbortSignal.timeout(8000)});
   if(!result.ok)return false;
   const data=await result.json();
   return typeof data.id==='string'&&data.id.length>0;

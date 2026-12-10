@@ -52,7 +52,7 @@ export function emailForms(){
  '<section class="note"><h2>تفعيل البريد</h2><p>انسخ رمز التفعيل من الرسالة. صالح لمدة 30 دقيقة.</p>'+form('email_verify',fields+pwd+'<label>رمز التفعيل<input name="code" dir="ltr" autocomplete="one-time-code" minlength="64" maxlength="64" required></label>','تفعيل وفتح الحساب')+'</section>';
 }
 export async function emailAction(request,env,f){
- if(!config(env))return reply(503,'تسجيل البريد غير متاح حاليًا','لم تُهيأ خدمة التفعيل بعد.');
+ if(typeof env.AUTH_PEPPER!=='string'||env.AUTH_PEPPER.length<32||(f.action==='email_signup'&&!config(env)))return reply(503,'تسجيل البريد غير متاح حاليًا','لم تُهيأ خدمة التفعيل بعد.');
  const email=normalizeEmail(f.email),password=f.password;
  if(!email||!validPassword(password))return reply(422,'راجع بيانات الحساب','أدخل بريدًا صالحًا وكلمة مرور مطابقة للشروط.');
  if(!await quota(env,request,email))return reply(429,'تجاوزت حد المحاولات','أعد المحاولة لاحقًا.');
@@ -62,13 +62,13 @@ export async function emailAction(request,env,f){
  const ph=await derivePassword(password,salt,env.AUTH_PEPPER);
  const matches=!!row&&equal(ph,row.password_hash);
  const invalid=()=>reply(401,'تعذّر الدخول أو التفعيل','راجع البريد وكلمة المرور ورمز التفعيل.');
- if(f.action==='email_login')return matches&&row.verified_at?openSession(env,row.id,now):invalid();
+ if(f.action==='email_login')return matches&&row.verified_at?openSession(env,row.id,now,'AND password_hash=?',[ph]):invalid();
  if(f.action==='email_verify'){
    if(!matches||row.verified_at||!tokenPattern.test(f.code)||row.activation_expires<=now)return invalid();
    const codeHash=await digest('activation',f.code);
-   const result=await env.DB.prepare('UPDATE hub_developers SET verified_at=?,activation_hash=NULL,activation_expires=NULL WHERE id=? AND verified_at IS NULL AND activation_hash=? AND activation_expires>?').bind(now,row.id,codeHash,now).run();
+   const result=await env.DB.prepare('UPDATE hub_developers SET verified_at=?,activation_hash=NULL,activation_expires=NULL WHERE id=? AND verified_at IS NULL AND activation_hash=? AND activation_expires>? AND password_hash=?').bind(now,row.id,codeHash,now,ph).run();
    if(!result.meta.changes)return invalid();
-   return openSession(env,row.id,now);
+   return openSession(env,row.id,now,'AND password_hash=?',[ph]);
  }
  if(f.action!=='email_signup'||f.consent!=='v1')return reply(422,'طلب غير صالح','وافق على معالجة البريد وأعد المحاولة.');
  const generic=()=>reply(202,'طلب التفعيل','إذا كانت البيانات صالحة سيُرسل رمز التفعيل إلى البريد. تحقق من صندوق الرسائل.');
