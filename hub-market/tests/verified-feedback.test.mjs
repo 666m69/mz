@@ -43,3 +43,43 @@ test('activation, session, moderation and edited rating',async()=>{
  assert.equal((await run(post(item,input,cookie))).status,401);
 });
 test('missing mail configuration fails closed',async()=>{const {env}=setup();delete env.AUTH_MAILER;assert.equal((await handle(post(account,{action:'email_signup',...credentials,consent:'v1'}),env)).status,503);});
+
+test('signup, verification and login return to the selected product',async()=>{
+ const {env,sent}=setup();
+ const formUrl=account+'?item=tool%3Aquote';
+ const visitor=await handle(new Request(item),env);
+ assert.ok((await visitor.text()).includes('href="/explore/developers/account?item=tool%3Aquote"'));
+ const signup=await handle(post(formUrl,{action:'email_signup',...credentials,consent:'v1'}),env);
+ assert.equal(signup.status,202);
+ assert.ok((await signup.text()).includes('href="/explore/developers/account?item=tool%3Aquote"'));
+ const verified=await handle(post(formUrl,{action:'email_verify',...credentials,code:sent[0].code}),env);
+ const cookie=verified.headers.get('set-cookie').split(';')[0];
+ for(const res of [verified,await handle(new Request(formUrl,{headers:{cookie}}),env),
+     await handle(post(formUrl,{action:'email_login',...credentials}),env)]){
+   assert.equal(res.status,303);
+   assert.equal(res.headers.get('location'),new URL(item).pathname+new URL(item).search);
+ }
+ const invalid=await handle(post(account+'?item=unknown',{action:'email_login',...credentials}),env);
+ assert.equal(invalid.headers.get('location'),new URL(account).pathname);
+});
+
+test('owner can review older ratings and browse decisions by status',async()=>{
+ const {db,env}=setup();
+ const user=db.prepare('INSERT INTO hub_developers(id,credential_hash,session_expires,created_at,sender_day) VALUES(?,?,0,0,?)');
+ const rating=db.prepare("INSERT INTO hub_feedback(developer_id,target,score,comment,state,updated_at) VALUES(?,'tool:quote',4,?,?,?)");
+ for(let i=0;i<102;i++){
+   const id=crypto.randomUUID();user.run(id,id,'sample');
+   rating.run(id,'comment-'+i+'-end',i===101?'rejected':'pending',i);
+ }
+ const read=(query)=>handle(new Request(owner+query),env,async()=>true);
+ const first=await (await read('')).text();
+ assert.equal((first.match(/<article/g)||[]).length,25);
+ assert.match(first,/comment-100-end/);
+ assert.doesNotMatch(first,/comment-(0|101)-end/);
+ const last=await (await read('?state=pending&p=5')).text();
+ assert.match(last,/comment-0-end/);
+ assert.doesNotMatch(last,/>التالي</);
+ const rejected=await (await read('?state=rejected')).text();
+ assert.match(rejected,/comment-101-end/);
+ for(const q of ['?state=missing','?p=-1','?p=1.5'])assert.equal((await read(q)).status,400);
+});
