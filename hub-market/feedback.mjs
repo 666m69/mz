@@ -1,4 +1,4 @@
-import {guestEnabled,handleGuest,moderateGuest,publicGuestComments} from './guest-comments.mjs';
+import {guestEnabled,guestModerationEnabled,handleGuest,moderateGuest,publicGuestComments} from './guest-comments.mjs';
 import {market,review,escape,page,note} from './views.mjs';
 import {verifiedSession} from './email-auth.mjs';
 import {feedbackPath, feedbackLink, accountForFeedback, isFeedbackItem, targets, uuid} from './feedback-targets.mjs';
@@ -45,7 +45,7 @@ export async function feedbackRequest(request,env,{formBody,authenticate}){
  }
  if(isReview){
    if(url.searchParams.get('kind')==='guest'){
-     if(!guestEnabled(env))return page(review,note('التعليقات غير مفعلة','افتح قائمة التقييمات.',feedbackReview),404);
+     if(!guestModerationEnabled(env))return page(review,note('التعليقات غير مفعلة','افتح قائمة التقييمات.',feedbackReview),404);
      return moderateGuest(env.DB,url,f);
    }
    const state=url.searchParams.get('state')??'pending';
@@ -58,7 +58,7 @@ export async function feedbackRequest(request,env,{formBody,authenticate}){
      const r=await env.DB.prepare('UPDATE hub_feedback SET state=?,revision=revision+1 WHERE developer_id=? AND target=? AND revision=?').bind(f.state,f.developer_id,f.target,Number(f.revision)).run();
      return r.meta.changes?new Response(null,{status:303,headers:{Location:reviewLocation(state,pageNumber),'Cache-Control':'no-store'}}):msg(409,'تغير التقييم','أعد تحميل الصفحة.');
    }
-   return reviewList(env.DB,state,pageNumber,guestEnabled(env));
+   return reviewList(env.DB,state,pageNumber,guestModerationEnabled(env));
  }
  const target=url.searchParams.get('item')||'',name=await targetName(env.DB,target);
  if(!name)return msg(404,'العنصر غير موجود','اختر منتجًا من السوق.');

@@ -125,3 +125,26 @@ test('guest comments are switched off by default and have a submission cap',asyn
  assert.equal((await handle(post(item,data),env)).status,429);
  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM hub_guest_comments').get().n,4);
 });
+
+
+test('owner can remove existing guest comments during a public pause',async()=>{
+ const {db,env}=setup();
+ db.exec(readFileSync(new URL('../guest-comments.sql',import.meta.url),'utf8'));
+ const queue=owner+'?kind=guest';
+ const run=(req,authorized=false)=>handle(req,env,async()=>authorized);
+ const input={action:'guest_comment',comment:'تعليق يتطلب المراجعة',consent:'v1'};
+ env.HUB_GUEST_COMMENTS='1';
+ assert.equal((await run(post(item,input))).status,202);
+ const {id,revision}=db.prepare('SELECT id,revision FROM hub_guest_comments').get();
+ assert.equal((await run(post(queue,{id,revision:String(revision),state:'approved'}),true)).status,303);
+ delete env.HUB_GUEST_COMMENTS;
+ assert.equal((await run(new Request(queue),true)).status,404);
+ env.HUB_GUEST_MODERATION='1';
+ assert.equal((await run(new Request(queue))).status,403);
+ assert.equal((await run(post(item,input))).status,503);
+ assert.doesNotMatch(await (await run(new Request(item))).text(),/تعليق يتطلب المراجعة|علّق بدون حساب/);
+ assert.match(await (await run(new Request(owner),true)).text(),/مراجعة تعليقات الزوار/);
+ assert.match(await (await run(new Request(queue+'&state=approved'),true)).text(),/تعليق يتطلب المراجعة/);
+ assert.equal((await run(post(queue,{id,revision:String(revision+1),state:'rejected'}),true)).status,303);
+ assert.equal(db.prepare('SELECT state FROM hub_guest_comments WHERE id=?').get(id).state,'rejected');
+});

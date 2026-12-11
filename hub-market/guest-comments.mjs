@@ -2,6 +2,8 @@ import {escape,page,note,review,market} from './views.mjs';
 import {uuid,feedbackLink} from './feedback-targets.mjs';
 
 export const guestEnabled=env=>env.HUB_GUEST_COMMENTS==='1';
+// Keep owner moderation available during a public pause, but only after the migration.
+export const guestModerationEnabled=env=>guestEnabled(env)||env.HUB_GUEST_MODERATION==='1';
 const reviewUrl=review+'/feedback';
 const guestQueue=(state='pending',p=1)=>reviewUrl+'?'+new URLSearchParams({kind:'guest',state,p});
 const reply=(code,title,body,link)=>page(market,note(title,body,link),code);
