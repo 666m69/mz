@@ -1,0 +1,1 @@
+Approved homepage only, Dec 12 2026. Existing introduction worker handles all non-root paths and legal query variants. Preserve previous Cloudflare version 4c2b04ee-4cf7-4149-be6d-7933b51a0974 for rollback. No account or database migration. Store/tools/apps link existing market; opportunities link demand; academy links guide. No purchases or jobs claimed live.
