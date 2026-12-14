@@ -19,10 +19,11 @@ let state = loadState(readStore());
 
 function toast(msg, bad = false) {
   const t = $('#toast'); t.textContent = msg; t.className = bad ? 'toast bad' : 'toast'; t.hidden = false;
-  clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 4200);
+  clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 3000);
 }
 
 function show(view) {
+  $('#toast').hidden = true; clearTimeout(toast.t);
   for (const v of document.querySelectorAll('[data-view]')) v.hidden = v.dataset.view !== view;
   for (const b of document.querySelectorAll('nav button')) b.setAttribute('aria-current', b.dataset.go === view ? 'page' : 'false');
   if (view === 'night') renderNight();
@@ -51,8 +52,8 @@ $('#settings-form').addEventListener('submit', e => {
       threshold: parseMoney($('#set-threshold').value), cutoffHour: $('#set-cutoff').value,
     });
     const saved = writeStore(state);
-    toast(saved ? 'حُفظت إعدادات الفرع.' : 'حُفظت مؤقتًا فقط: المتصفح يمنع الحفظ الدائم.', !saved);
     show('close');
+    toast(saved ? 'حُفظت إعدادات الفرع.' : 'حُفظت مؤقتًا فقط: المتصفح يمنع الحفظ الدائم.', !saved);
   } catch (err) { toast(err.message, true); }
 });
 
@@ -96,7 +97,7 @@ $('#close-form').addEventListener('input', preview);
 
 $('#close-form').addEventListener('submit', e => {
   e.preventDefault();
-  if (!state.settings) { toast('أكمل إعدادات الفرع أولًا.', true); show('settings'); return; }
+  if (!state.settings) { show('settings'); toast('أكمل إعدادات الفرع أولًا.', true); return; }
   let r;
   try { r = buildClose(formValues(), state.settings); } catch (err) { toast(err.message, true); return; }
   state.records.push(r);
@@ -110,7 +111,7 @@ function renderDone(r, saved) {
   $('#done-diff').className = 'big ' + (r.alert ? 'alert' : r.status);
   $('#done-alert').hidden = !r.alert;
   $('#done-alert').textContent = `الفرق تجاوز حد التنبيه (${formatSAR(r.threshold)}). أرسل الملخص للمالك الآن.`;
-  $('#done-text').textContent = shiftMessage(r);
+  $('#done-text').textContent = shiftMessage(r).replace(/\*/g, ''); // النجمتان للخط العريض في واتساب فقط
   $('#done-saved').hidden = saved;
   setWhatsApp($('#send-shift'), shiftMessage(r));
   show('done');
