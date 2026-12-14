@@ -23,7 +23,7 @@ const visible = (d, view) => !d.querySelector(`[data-view="${view}"]`).hidden;
 const set = (w, sel, v) => { const el = w.document.querySelector(sel); el.value = v; el.dispatchEvent(new w.Event('input', { bubbles: true })); };
 const submit = (w, sel) => w.document.querySelector(sel).dispatchEvent(new w.Event('submit', { cancelable: true, bubbles: true }));
 
-const { w, d, opened } = boot();
+const { w, d } = boot();
 check('أول فتح يعرض الإعدادات', () => assert.ok(visible(d, 'settings') && !visible(d, 'close')));
 check('رقم جوال خاطئ يرفض برسالة عربية', () => {
   set(w, '#set-branch', 'فرع العوالي'); set(w, '#set-phone', '1234'); set(w, '#set-threshold', '20');
@@ -56,9 +56,10 @@ check('الإقفال يحفظ السجل ويعرض الفرق والتنبيه
   assert.equal(JSON.parse(w.localStorage.getItem('mz-shift-close-v1')).records.length, 1);
 });
 check('زر واتساب يفتح wa.me برقم المالك ونص الملخص', () => {
-  d.querySelector('#send-shift').click();
-  assert.equal(opened.length, 1); assert.ok(opened[0].startsWith('https://wa.me/966551234567?text='));
-  assert.match(decodeURIComponent(opened[0]), /فرق الصندوق: عجز 70.50 ريال/);
+  const a = d.querySelector('#send-shift');
+  assert.equal(a.tagName, 'A'); assert.equal(a.target, '_blank');
+  assert.ok(a.href.startsWith('https://wa.me/966551234567?text='));
+  assert.match(decodeURIComponent(a.href), /فرق الصندوق: عجز 70.50 ريال/);
 });
 check('إقفال وردية أخرى يفرّغ النموذج ويحفظ اسم الموظف', () => {
   d.querySelector('#new-close').click();
@@ -77,14 +78,20 @@ check('ملخص الليلة يجمع الورديتين ويرسل', () => {
   d.querySelector('[data-go="night"]').click();
   assert.ok(visible(d, 'night'));
   assert.equal(d.querySelectorAll('#night-list li').length, 2);
-  d.querySelector('#send-night').click();
-  assert.match(decodeURIComponent(opened.at(-1)), /عدد الورديات: 2/);
+  const a = d.querySelector('#send-night');
+  assert.equal(a.getAttribute('aria-disabled'), 'false');
+  assert.match(decodeURIComponent(a.href), /عدد الورديات: 2/);
 });
 check('البيانات تبقى بعد إعادة الفتح', () => {
   const again = boot({ 'mz-shift-close-v1': w.localStorage.getItem('mz-shift-close-v1') });
   assert.ok(visible(again.d, 'close'));
   again.d.querySelector('[data-go="night"]').click();
   assert.equal(again.d.querySelectorAll('#night-list li').length, 2);
+});
+check('ملخص يوم بلا ورديات يعطّل زر الإرسال', () => {
+  const x = d.querySelector('#night-day'); x.value = '2020-01-01'; x.dispatchEvent(new w.Event('change'));
+  assert.equal(d.querySelector('#send-night').getAttribute('aria-disabled'), 'true');
+  assert.match(d.querySelector('#night-stats').textContent, /لا توجد/);
 });
 check('بيانات تالفة لا تكسر التطبيق', () => {
   const bad = boot({ 'mz-shift-close-v1': '{oops' });

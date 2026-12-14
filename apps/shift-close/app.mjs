@@ -30,10 +30,9 @@ function show(view) {
   window.scrollTo(0, 0);
 }
 
-function openWhatsApp(text) {
-  const url = whatsappLink(state.settings.ownerPhone, text);
-  const w = window.open(url, '_blank', 'noopener');
-  if (!w) location.href = url;
+function setWhatsApp(link, text) {
+  link.href = text ? whatsappLink(state.settings.ownerPhone, text) : '#';
+  link.setAttribute('aria-disabled', String(!text));
 }
 
 // ---------- الإعدادات ----------
@@ -113,7 +112,7 @@ function renderDone(r, saved) {
   $('#done-alert').textContent = `الفرق تجاوز حد التنبيه (${formatSAR(r.threshold)}). أرسل الملخص للمالك الآن.`;
   $('#done-text').textContent = shiftMessage(r);
   $('#done-saved').hidden = saved;
-  $('#send-shift').onclick = () => openWhatsApp(shiftMessage(r));
+  setWhatsApp($('#send-shift'), shiftMessage(r));
   show('done');
 }
 $('#new-close').onclick = () => { resetForm(); show('close'); };
@@ -146,8 +145,7 @@ function renderNight() {
     li.textContent = `${r.shift} · ${r.employee} · ${riyadhTime(r.closedAt)} — ${diffLabel(r)}${r.alert ? ' ⚠️' : ''}`;
     list.append(li);
   }
-  $('#send-night').disabled = !sum.count;
-  $('#send-night').onclick = () => openWhatsApp(nightMessage(sum, state.settings.branch));
+  setWhatsApp($('#send-night'), sum.count ? nightMessage(sum, state.settings.branch) : '');
 }
 $('#night-day').addEventListener('change', renderNight);
 
